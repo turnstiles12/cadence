@@ -1,6 +1,6 @@
 import {authorized,passwordOK,issue,limited} from './auth.mjs'
 import {ReportAnalyzer} from './analyze.mjs'
-import {OpenAI} from './openai.mjs'
+import {OpenAI,ProviderFailure} from './openai.mjs'
 
 function validConfig(c){
   return typeof c?.role==='string'&&c.role.trim().length&&c.role.length<=80&&
@@ -81,8 +81,13 @@ mount(document.getElementById('studio'),{tone:${tone},configured:${ready}})</scr
       const input=prepare(data,tone)
       if(!input)return reply('No usable transcript or too many turns. Download your transcript to keep it.',400)
       return reply(JSON.stringify(await new ReportAnalyzer(api).run(input)),200,'application/json')
-    }catch{
-      return reply('The '+(path==='/session'?'voice':'review')+' service did not return a complete response. Check API access, model settings and quota.',502)
+    }catch(error){
+      const stage=path==='/session'?'Voice connection':'Interview review'
+      if(error instanceof ProviderFailure){
+        console.warn(JSON.stringify({stage,status:error.status,code:error.code,param:error.param,requestId:error.requestId}))
+        return reply(stage+' · '+error.message,502)
+      }
+      return reply(stage+(path==='/session'?' failed in the Worker before a valid audio connection was established.':' returned an incomplete report. Retry analysis or download your transcript.'),502)
     }
   }
 }

@@ -3,6 +3,36 @@ import assert from 'node:assert/strict'
 import worker from '../Cadence-worker.js'
 import {prepare,ReportAnalyzer} from '../server/analyze.mjs'
 import {Conversation} from '../ui/turns.mjs'
+import {OpenAI,transcription} from '../server/openai.mjs'
+
+test('transcription options match model families',()=>{
+  assert.equal(transcription('gpt-4o-mini-transcribe').language,'en')
+  assert.equal(transcription('gpt-4o-mini-transcribe').languages,undefined)
+  assert.deepEqual(transcription('gpt-live-transcribe').languages,['en'])
+  assert.deepEqual(transcription('gpt-realtime-whisper'),{model:'gpt-realtime-whisper'})
+})
+test('rejects invalid credentials, model, settings, rate and quota with distinct safe errors',async()=>{
+  for(const [status,code,pattern] of [[400,'unknown_parameter',/settings/],[401,'invalid_api_key',/rejected the API key/],
+    [403,'access_denied',/Access denied/],[404,'model_not_found',/model name/],
+    [429,'insufficient_quota',/spending limits/],[429,'rate_limit_exceeded',/Rate limit/]]){
+    const api=new OpenAI(env,async()=>Response.json({error:{code,message:'sk-private',param:'session.audio.input.transcription.languages'}},
+      {status,headers:{'x-request-id':'req_unit123'}}))
+    await assert.rejects(api.connect({},'v=0'),e=>{
+      assert.match(e.message,pattern)
+      assert.match(e.message,/req_unit123/)
+      assert(!e.message.includes('sk-private'))
+      assert.equal(e.status,status)
+      return true
+    })
+  }
+})
+test('distinguishes network, HTML errors and broken SDP from quota errors',async()=>{
+  for(const [request,pattern] of [[async()=>{throw Error('secret')},/provider_unreachable/],
+    [async()=>new Response('secret',{status:503}),/HTTP 503/],
+    [async()=>new Response('unexpected'),/invalid_sdp_response/]]){
+    await assert.rejects(new OpenAI(env,request).connect({},'v=0'),pattern)
+  }
+})
 
 const env={OPENAI_API_KEY:'test-only',SITE_PASSWORD:'test-password'}
 const base='https://test.invalid'
