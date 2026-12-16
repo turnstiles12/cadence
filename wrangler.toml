@@ -1,4 +1,4 @@
-name = "cadence-interview"
+name = "cadence"
 main = "Cadence-worker.js"
 compatibility_date = "2025-09-01"
 
