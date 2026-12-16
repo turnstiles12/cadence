@@ -34,7 +34,8 @@ export function transcription(model){
   return {model,language:'en',prompt}
 }
 export class OpenAI {
-  constructor(env,request=fetch){this.env=env;this.request=request}
+  // Wrap fetch: Workers throw "Illegal invocation" if fetch is called as a method of another object.
+  constructor(env,request=(url,init)=>fetch(url,init)){this.env=env;this.request=request}
   async call(path,body){
     const key=this.env.OPENAI_API_KEY?.trim()
     if(!key||/\s|["']/.test(key))throw new ProviderFailure(0,{code:'invalid_api_key'})
@@ -46,7 +47,8 @@ export class OpenAI {
     try{
       response=await this.request('https://api.openai.com/v1/'+path,
         {method:'POST',headers,body,signal:controller.signal})
-    }catch{
+    }catch(error){
+      console.warn(JSON.stringify({stage:'fetch',path,error:String(error?.name||'Error')+': '+String(error?.message||'').slice(0,200)}))
       throw new ProviderFailure(0,{code:controller.signal.aborted?'provider_timeout':'provider_unreachable'})
     }finally{clearTimeout(timeout)}
     if(!response.ok){

@@ -86,3 +86,12 @@ test('analyzer checks coverage and excludes delivery unless approved',async()=>{
   assert.equal((await review.run(prepare(sample,true))).delivery,'tone')
   await assert.rejects(new ReportAnalyzer({structured:async()=>({notes:[]})}).run(prepare(sample,false)))
 })
+test('default request calls global fetch unbound, as Workers require',async()=>{
+  const original=globalThis.fetch
+  globalThis.fetch=function(url){
+    if(this!==undefined&&this!==globalThis)throw new TypeError('Illegal invocation')
+    return Promise.resolve(new Response('v=0 answer'))
+  }
+  try{assert.equal(await new OpenAI({OPENAI_API_KEY:'k'}).connect({},'v=0'),'v=0 answer')}
+  finally{globalThis.fetch=original}
+})
