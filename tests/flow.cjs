@@ -2,11 +2,15 @@ const {chromium}=require('playwright')
 const assert=require('node:assert/strict')
 ;(async()=>{
  const worker=(await import('../Cadence-worker.js')).default
- const env={OPENAI_API_KEY:'not-a-real-key',SITE_PASSWORD:process.env.TEST_CLASS_PASSWORD?undefined:'test'}
+ const env={OPENAI_API_KEY:'not-a-real-key',SITE_PASSWORD:process.env.TEST_CLASS_PASSWORD?undefined:'test',GOOGLE_CLIENT_ID:'client.apps.googleusercontent.com',GOOGLE_CLIENT_SECRET:'not-a-real-secret'}
  const password=process.env.TEST_CLASS_PASSWORD||'test'
  const errors=[]
- let calls=0,reviews=0
+ let calls=0,reviews=0,nonce=''
  global.fetch=async(url,opts)=>{
+   if(url==='https://oauth2.googleapis.com/token'){
+     const claims={iss:'https://accounts.google.com',aud:env.GOOGLE_CLIENT_ID,exp:Date.now()/1000+300,email:'student@example.com',email_verified:true,nonce}
+     return Response.json({id_token:'h.'+Buffer.from(JSON.stringify(claims)).toString('base64url')+'.s'})
+   }
    if(url.endsWith('realtime/calls')){
      calls++
      const session=JSON.parse(opts.body.get('session'))
@@ -34,11 +38,22 @@ const assert=require('node:assert/strict')
      const r=route.request()
      const headers=await r.allHeaders()
      const res=await worker.fetch(new Request(r.url(),{method:r.method(),headers,body:r.postData()||undefined}),env)
-     await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers.entries()),body:await res.text()})
+     const out={}
+     for(const [k,v] of res.headers)out[k]=k in out?out[k]+'\n'+v:v
+     // Stand-in for Google's consent screen: approve at once and return to the callback.
+     if(out.location?.startsWith('https://accounts.google.com/')){
+       const q=new URL(out.location).searchParams
+       assert.equal(q.get('client_id'),env.GOOGLE_CLIENT_ID)
+       nonce=q.get('nonce')
+       out.location=q.get('redirect_uri')+'?code=test-code&state='+q.get('state')
+     }
+     await route.fulfill({status:res.status,headers:out,body:await res.text()})
    })
    await p.addInitScript(()=>{
      if(!navigator.mediaDevices)return
      const track={stop(){window.stopped=true}}
+     // Deterministic stand-in for the browser's speech recognizer.
+     window.webkitSpeechRecognition=window.SpeechRecognition=class{start(){window.recognizer=this}abort(){}}
      Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})})
      window.RTCPeerConnection=class{
        addTrack(){}
@@ -51,8 +66,11 @@ const assert=require('node:assert/strict')
          emit('response.output_audio_transcript.done',{item_id:'p',transcript:'Why this role?'})
          emit('output_audio_buffer.stopped')
          emit('input_audio_buffer.speech_started',{item_id:'a'})
+         const result=(text,isFinal)=>Object.assign([{transcript:text}],{isFinal})
+         window.recognizer.onresult({results:[result('Um, I like',true),result(' testing',false)]})
          emit('input_audio_buffer.speech_stopped',{item_id:'a'})
          emit('conversation.item.input_audio_transcription.completed',{item_id:'a',transcript:'Um, I like testing.'})
+         window.paused=true
        }
        close(){}
      }
@@ -61,7 +79,11 @@ const assert=require('node:assert/strict')
    await p.fill('#password','wrong');await p.click('button')
    await p.getByText(/didn’t match/).waitFor()
    await p.fill('#password',password);await p.click('button')
+   await p.getByText('Sign in with Google').waitFor()
+   assert.equal(await p.locator('#start').count(),0)
+   await p.click('#google')
    await p.waitForSelector('#start')
+   assert.equal(await p.locator('.account').textContent(),'student@example.com')
    await p.click('#start')
    assert.equal(await p.locator('#tone').count(),0)
    await p.click('#begin')
@@ -70,6 +92,9 @@ const assert=require('node:assert/strict')
    assert(await p.evaluate(()=>window.stopped))
    await p.click('#start');await p.click('#begin')
    await p.getByText('Why this role?').waitFor()
+   assert.equal(await p.innerText('#caption'),'Um, I like testing')
+   assert.equal(await p.innerText('#caption .interim'),'testing')
+   assert.equal(await p.locator('canvas.wave').count(),1)
    await p.click('#mute');await p.click('#mute')
    assert.equal(reviews,0)
    await p.click('#end')
@@ -81,6 +106,7 @@ const assert=require('node:assert/strict')
    await p.click('#save');await p.click('#History');await p.click('#row0')
    await p.getByText('Your interest came through.').waitFor()
    await p.click('#logout');await p.waitForSelector('#password')
+   await p.goto('https://cadence.test/');await p.waitForSelector('#password')
    assert.deepEqual(errors,[])
    console.log('Mobile Chrome flow passed. Realtime audio and model responses simulated.')
  }catch(e){console.error(errors);throw e}finally{await browser.close()}

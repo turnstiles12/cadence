@@ -2,16 +2,17 @@ import {defaults,DeviceHistory,clock} from './domain.mjs'
 import {HostedVoice,HostedAnalyzer} from './voice.mjs'
 import {icons} from './icons.mjs'
 import {paint} from './orb.mjs'
+import {MicWave} from './wave.mjs'
 const esc=s=>String(s).replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';')
 const icon=(k,n=18)=>`<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>`
-const orb='<canvas aria-hidden="true"></canvas>'
+const orb='<canvas class="orb" aria-hidden="true"></canvas>'
 export function mount(root, services={}){
   const {history=new DeviceHistory(),voice=()=>new HostedVoice(),analyzer=new HostedAnalyzer()}=services
   let cfg={...defaults}, call,record, timer,active=false,cleanup=()=>{},selected='Practice',started,notice=''
   const $=id=>root.querySelector('#'+id)
   root.innerHTML=`<header><div class="bar"><strong class="logo"><span class="mark">${[11,20,30,17,23,10].map(n=>`<i style="height:${n}px"></i>`).join('')}</span>Cadence</strong>
     <nav>${['Practice','History'].map((x,i)=>`<button id="${x}">${icon(i?'History':'Mic',17)}${x}</button>`).join('')}</nav>
-    <button id="audio" class="outline">${icon('Headphones',17)}Audio check</button><form method="post" action="/logout"><button id="logout">Sign out</button></form></div></header>
+    <button id="audio" class="outline">${icon('Headphones',17)}Audio check</button>${services.email?`<span class="account" title="${esc(services.email)}">${esc(services.email)}</span>`:''}<form method="post" action="/logout"><button id="logout">Sign out</button></form></div></header>
     <main></main><dialog></dialog>`
   const main=root.querySelector('main'),dialog=root.querySelector('dialog')
   function page(html){
@@ -19,7 +20,7 @@ export function mount(root, services={}){
     main.innerHTML=html;window.scrollTo(0,0)
     for(const name of ['Practice','History']){$(name).classList.toggle('on',selected===name);$(name).disabled=active}
     $('audio').disabled=active;$('logout').disabled=active
-    main.querySelectorAll('canvas').forEach(paint)
+    main.querySelectorAll('canvas.orb').forEach(paint)
   }
   function modal(title,content){
     window.speechSynthesis?.cancel()
@@ -81,7 +82,7 @@ export function mount(root, services={}){
     }
     }
 $('start').onclick=()=>{
-      modal('Start a live interview?',`<p>Allow your microphone, then speak naturally. Your interviewer will listen, pause and follow up. Use headphones if possible.</p><p>OpenAI processes your audio and job details. When you end the interview, a separate AI coach receives the transcript and timing. Cadence doesn’t save audio.</p>${services.tone?'<label class="opt"><input type="checkbox" id="tone"> Include vocal delivery and tone using pitch and volume estimates</label>':''}<button class="primary" id="begin">Connect microphone</button>`)
+      modal('Start a live interview?',`<p>Allow your microphone, then speak naturally. Your interviewer will listen, pause and follow up. Use headphones if possible.</p><p>OpenAI processes your audio and job details. Live captions use your browser’s speech recognition, which may send audio to your browser’s maker (Google in Chrome, Microsoft in Edge). Captions only appear on screen; your report uses OpenAI’s transcript.</p><p> When you end the interview, a separate AI coach receives the transcript and timing. Cadence doesn’t save audio.</p>${services.tone?'<label class="opt"><input type="checkbox" id="tone"> Include vocal delivery and tone using pitch and volume estimates</label>':''}<button class="primary" id="begin">Connect microphone</button>`)
       $('begin').onclick=()=>{const tone=!!$('tone')?.checked;dialog.close();begin(tone)}
     }
   }
@@ -89,10 +90,13 @@ $('start').onclick=()=>{
   async function begin(tone){
     active=true;notice=''
     const current=call=voice()
+    const wave=new MicWave()
     let muted=false,connected=false
     record={id:crypto.randomUUID(),role:cfg.role.trim(),level:cfg.level,type:cfg.type,date:Date.now()}
     page(`<div class="between"><h2>${esc(record.role)} · ${cfg.type}</h2><span id="time">${clock(cfg.minutes*60)}</span></div>
     <section class="stage room"><div class="status" role="status" id="state">Connecting microphone…</div>${orb}<h2 id="prompt">Your interviewer will speak first.</h2>
+    <div class="you" id="you"><div class="who"><i></i><span id="who">You</span></div><canvas class="wave" id="wave" aria-hidden="true"></canvas>
+    <p id="caption" data-placeholder="Your words will appear here as you speak."></p></div>
     <div class="controls"><button id="mute" disabled>${icon('Mic')}Mute</button><button id="end">End interview</button></div></section>
     <p id="hint">Speak naturally. You can interrupt or pause to think. Review your answers after the call.</p>`)
     const deadline=setTimeout(()=>fail('Could not connect to the interviewer. Check your network and microphone.'),35000)
@@ -110,12 +114,29 @@ $('start').onclick=()=>{
       }
       if(state){
         $('state').textContent=muted?'Microphone muted':state
-        main.querySelector('canvas').classList.toggle('talk',state==='Interviewer speaking')
+        main.querySelector('canvas.orb').classList.toggle('talk',state==='Interviewer speaking')
       }
       if(prompt)$('prompt').textContent=prompt
     }
+    const speaking=on=>{
+      if(call!==current||current.ending)return
+      on=on&&!muted
+      $('you').classList.toggle('speaking',on);$('who').textContent=on?'You · speaking':muted?'You · muted':'You'
+    }
+    const hooks={
+      stream:s=>{try{wave.start(s,$('wave'),speaking)}catch{}},
+      live:ok=>{if(!ok)$('caption').dataset.placeholder='Your words will appear here after each pause.'},
+      caption:({final,interim})=>{
+        if(call!==current||current.ending)return
+        const el=$('caption')
+        if(!final&&!interim){el.replaceChildren();return}
+        const tail=document.createElement('span');tail.className='interim';tail.textContent=interim
+        el.replaceChildren(document.createTextNode(final+(final&&interim?' ':'')),tail)
+        el.scrollTop=el.scrollHeight
+      }
+    }
     $('mute').onclick=()=>{
-      muted=!muted;current.mute(muted)
+      muted=!muted;current.mute(muted);speaking(false)
       $('mute').textContent=muted?'Unmute':'Mute'
       update('Listening')
     }
@@ -124,7 +145,7 @@ $('start').onclick=()=>{
     async function end(error=''){
       if(current!==call)return
       call=null
-      clearInterval(timer);clearTimeout(deadline)
+      clearInterval(timer);clearTimeout(deadline);wave.stop()
       if(!connected){
         current.close();active=false;notice=error;setup();return
       }
@@ -136,7 +157,7 @@ $('start').onclick=()=>{
       if(record.turns.some(t=>t.who==='You'&&t.text))await analyze(record)
       else{active=false;review(record,false,'No complete answers were captured. Check your microphone and transcription settings.')}
     }
-    try{await current.start(cfg,tone,update,fail)}
+    try{await current.start(cfg,tone,update,fail,hooks)}
     catch(e){fail(e.name==='NotAllowedError'?'Microphone blocked. Allow microphone access in your browser and try again.':e.message)}
   }
   async function analyze(r){

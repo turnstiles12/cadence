@@ -83,3 +83,37 @@ export class Prosody {
     return {pitchSpreadSemitones:Math.round(12*Math.log2(hi/lo)),loudnessSpreadDb:Math.round(b-a)}
   }
 }
+
+// What the candidate is saying in the current turn, for on-screen captions only (the report uses Conversation).
+// Browser speech recognition gives words while speaking. OpenAI transcription is the fallback after each pause.
+export class Caption {
+  live={final:'',interim:''}
+  ids=new Set()
+  segments=new Map()
+  talking=false
+  receive(e){
+    switch(e.type){
+      case 'output_audio_buffer.started':
+        this.talking=true;this.live={final:'',interim:''};this.ids=new Set();this.segments.clear();return true
+      case 'output_audio_buffer.stopped':
+      case 'output_audio_buffer.cleared': this.talking=false;return false
+      case 'input_audio_buffer.speech_started': this.ids.add(e.item_id);return false
+      case 'conversation.item.input_audio_transcription.delta':
+        if(!this.ids.has(e.item_id))return false
+        this.segments.set(e.item_id,(this.segments.get(e.item_id)||'')+(e.delta||''));return true
+      case 'conversation.item.input_audio_transcription.completed':
+        if(!this.ids.has(e.item_id))return false
+        this.segments.set(e.item_id,e.transcript||'');return true
+    }
+    return false
+  }
+  // Ignore recognition while the interviewer speaks so speaker echo isn't captioned as the candidate.
+  speech(final,interim){
+    if(this.talking)return false
+    this.live={final,interim};return true
+  }
+  view(){
+    if(this.live.final||this.live.interim)return {...this.live}
+    return {final:[...this.segments.values()].map(s=>s.trim()).filter(Boolean).join(' '),interim:''}
+  }
+}

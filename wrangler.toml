@@ -4,9 +4,9 @@ compatibility_date = "2025-09-01"
 
 [vars]
 CLASS_TONE_APPROVED = "false"
-VOICE_MODEL = "gpt-realtime-mini"
-TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe"
 REVIEW_MODEL = "gpt-4.1-mini"
+TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe"
+VOICE_MODEL = "gpt-realtime-mini"
 
 [observability.logs]
 enabled = true

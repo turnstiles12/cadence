@@ -16,16 +16,24 @@ export async function passwordOK(password,env){
 async function sign(value,env){
   const key=await crypto.subtle.importKey('raw',encoder.encode(env.SESSION_SECRET||env.OPENAI_API_KEY),
     {name:'HMAC',hash:'SHA-256'},false,['sign'])
-  return hex(await crypto.subtle.sign('HMAC',key,encoder.encode('cadence-v2/'+value)))
+  return hex(await crypto.subtle.sign('HMAC',key,encoder.encode('cadence-v3/'+value)))
 }
-export async function issue(env){
-  const value=(Date.now()+7200000)+'.'+crypto.randomUUID()
-  return value+'.'+await sign(value,env)
+export const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+export const fromB64url=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)))
+// Signed, expiring cookie values. kind separates the password gate, the OAuth handshake and the signed-in session.
+export async function seal(kind,data,seconds,env){
+  const body=b64url(encoder.encode(JSON.stringify({...data,k:kind,exp:Date.now()+seconds*1000})))
+  return body+'.'+await sign(body,env)
 }
-export async function authorized(request,env){
-  const v=request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-cadence=(\d+\.[0-9a-f-]+)\.([a-f0-9]{64})(?:;|$)/)
-  return !!v&&Number(v[1].split('.')[0])>Date.now()&&equal(v[2],await sign(v[1],env))
+export async function unseal(request,name,kind,env){
+  const v=request.headers.get('cookie')?.match(new RegExp('(?:^|;\\s*)'+name+'=([A-Za-z0-9_-]{1,2000})\\.([a-f0-9]{64})(?:;|$)'))
+  if(!v||!equal(v[2],await sign(v[1],env)))return null
+  try{
+    const data=JSON.parse(fromB64url(v[1]))
+    return data.k===kind&&data.exp>Date.now()?data:null
+  }catch{return null}
 }
+export const authorized=(request,env)=>unseal(request,'__Host-cadence','user',env)
 const counters=new Map()
 export function limited(key,max){
   const now=Date.now()
