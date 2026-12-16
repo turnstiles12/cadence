@@ -7,3 +7,8 @@ CLASS_TONE_APPROVED = "false"
 VOICE_MODEL = "gpt-realtime-mini"
 TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe"
 REVIEW_MODEL = "gpt-4.1-mini"
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
