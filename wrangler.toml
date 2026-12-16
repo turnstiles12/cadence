@@ -1,0 +1,9 @@
+name = "cadence-interview"
+main = "Cadence-worker.js"
+compatibility_date = "2025-09-01"
+
+[vars]
+CLASS_TONE_APPROVED = "false"
+VOICE_MODEL = "gpt-realtime-2.1-mini"
+TRANSCRIBE_MODEL = "gpt-live-transcribe"
+REVIEW_MODEL = "gpt-4.1-mini"

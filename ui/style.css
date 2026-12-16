@@ -1,0 +1,59 @@
+*{box-sizing:border-box}
+:root{font-family:Inter,"Segoe UI",Arial,sans-serif;color:#18182d;background:#f6f7fb;font-size:15px;--purple:#6243df;--border:#dcdfea;--ink:#19192e}
+body,h1,h2,h3,p{margin:0}body{min-height:100vh;background:radial-gradient(ellipse at 85% 37%,#eeecff55,transparent 65%)}
+button,input,textarea{font:inherit;color:inherit}button,summary{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:transparent;padding:9px;font-size:14px;font-weight:550;border-radius:10px;transition:.16s}
+button:hover{background:#6853cc0c;color:var(--purple)}button:disabled{opacity:.55;cursor:default}
+button:focus-visible,summary:focus-visible{outline:3px solid #a094ff;outline-offset:3px}
+header{background:white;border-bottom:1px solid #e5e6ef}.bar,.logo,nav,.between,.field,h2,.status,#meta,small,.controls,summary{display:flex;align-items:center}
+.bar{margin:auto;max-width:1250px;height:76px;padding:0 5%;gap:16px}
+.logo{font-size:23px;letter-spacing:-1px;gap:10px}.mark{display:flex;gap:2.6px;align-items:center}.mark i{width:3.6px;border-radius:5px;background:var(--purple)}
+nav{height:100%;margin:0 auto 0 48px;gap:24px}
+nav button{height:100%;border-radius:0;border-bottom:3px solid transparent;padding:3px 6px 0;color:#747689}
+nav .on{color:var(--purple);border-color:currentColor}
+.outline,.options button,.field,textarea{background:white;border:1px solid var(--border);border-radius:10px}
+.outline{padding:10px 15px;box-shadow:0 1px 3px #17113506}
+#help{color:#72758c;padding:5px}
+main{max-width:1070px;width:90%;margin:clamp(32px,6vh,68px) auto;padding-bottom:48px}
+h1{letter-spacing:-1.55px;font-size:clamp(31px,3.6vw,40px);font-weight:680;line-height:1.18}
+p{color:#65687d;line-height:1.55;margin:14px 0}.sub{font-size:16px;margin:9px 0 30px}
+.grid{display:grid;grid-template-columns:1.16fr 1fr;gap:26px}
+.card,.stage,dialog{border-radius:22px;padding:32px;border:1px solid #e3e4ed;background:white;box-shadow:0 5px 18px #24244105,0 2px 5px #24244103;min-width:0}
+h2{font-size:21px;gap:11px;letter-spacing:-.6px;font-weight:640;overflow-wrap:anywhere}
+.setup h2 svg,summary,.tip strong{color:var(--purple)}
+fieldset,label{display:block;margin:24px 0 0;padding:0;border:0;min-width:0}
+legend,label{font-size:14px;font-weight:600;padding:0;margin-bottom:10px}
+.field{padding:0 15px;color:#7a7d93;gap:12px}
+input{border:0;background:none;outline:0;width:100%;height:46px;color:var(--ink)}
+.field:focus-within,textarea:focus{outline:2px solid #b3a4ff}
+.options{display:flex;gap:10px}
+.options button{flex:1;height:44px;font-weight:500;color:#52556b}
+.options button:hover{border-color:#b5a8f7}
+.tiles button{height:81px;flex-direction:column;gap:9px}
+.options [aria-pressed=true]{box-shadow:inset 0 0 0 .65px var(--purple);border-color:var(--purple);background:#f2efff;color:#5635ce;font-weight:600}
+details{margin-top:25px}summary{list-style:none;font-weight:550;gap:6px;font-size:14px}
+summary::-webkit-details-marker{display:none}summary span{font-weight:400;color:#7c7d91}details[open] svg{transform:rotate(45deg)}
+textarea{width:100%;padding:14px;resize:vertical;margin:12px 0;min-height:112px;line-height:1.55}
+.stage{display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse at 49% 42%,#34256a 0%,transparent 63%),linear-gradient(145deg,#1d1b3d,#121226 80%);border:0;color:white;box-shadow:0 10px 26px #231b521a;padding:26px 30px 27px}
+.between{justify-content:space-between;width:100%;gap:12px}
+.status,.stage button:not(.start),small{font-size:13px;font-weight:450;color:#e0def4;gap:8px}
+.status i{width:7px;height:7px;background:#6ae8c0;border-radius:100%;box-shadow:0 0 12px #6ae8c07a}
+.stage button:not(.start){padding:8px 11px;border:1px solid #ffffff30;border-radius:24px;background:#ffffff09}
+.stage button:not(.start):hover{background:#ffffff21}
+canvas{width:100%;max-width:407px;height:auto;margin:auto;display:block}
+.talk{animation:pulse 1.9s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.05) rotate(7deg);filter:brightness(1.2)}}
+@media(prefers-reduced-motion:reduce){.talk{animation:none}}
+.stage h2{font-size:26px;text-align:center}
+#meta{color:#c5c3dc;gap:9px;margin:10px 0 27px}#meta b{margin:0 3px}
+.start,.primary{background:var(--purple);color:white;height:46px;padding:0 20px}
+.start{background:#c3b6ff;color:#1c1637;width:100%;height:54px;position:relative;font-size:16px;font-weight:620;border-radius:13px}
+.start svg:last-child{position:absolute;right:20px}.start:hover{color:#191035;background:#d5cbff}.primary:hover{color:white;background:#4e33c1}
+small{margin-top:17px;color:#b9b8cf;font-size:12px;gap:6px}
+dialog{width:min(90%,440px);color:inherit}dialog::backdrop{background:#17163069;backdrop-filter:blur(4px)}dialog .primary,meter{width:100%;margin-top:12px}
+.room,.card+.card{margin-top:22px}.room canvas{max-width:278px}.room h2{max-width:700px;line-height:1.4;margin:10px auto 20px;font-size:22px}
+.controls{gap:15px}#mic{margin-right:auto}.tip{background:#f6f5fe;border-radius:10px;padding:13px 16px;color:#383558}
+.alert{color:#aa314c}.row{padding:9px 0;border-bottom:1px solid var(--border)}.turn{white-space:pre-wrap;overflow-wrap:anywhere}
+h3{font-size:15px;color:var(--purple);margin-top:22px}
+@media(max-width:930px){.card,.stage{padding:23px}.grid{gap:16px}.options{gap:6px}.options button{padding:6px;font-size:13px}nav{margin-left:18px;gap:12px}}
+@media(max-width:790px){.grid{grid-template-columns:1fr}main{max-width:560px}.bar{gap:6px}nav{gap:3px;margin-left:auto}.stage canvas{max-width:295px}.stage h2{font-size:22px}.bar .outline{font-size:0;gap:0;padding:9px}.sub{font-size:15px;margin-bottom:20px}}
+@media(max-width:520px){.bar{height:62px;padding:0 4%}.logo{font-size:19px;gap:6px}.mark{gap:2px}.mark i{width:3px}nav button{font-size:13px;padding:3px 5px 0}nav svg,#help{display:none}.card,.stage{padding:20px 16px}h2{font-size:18px}.controls{gap:4px}.controls button,.between button{padding:10px;font-size:13px}main{width:92%;margin-top:26px}.options button{font-size:12px}.tiles button{height:70px}.between{flex-wrap:wrap}summary{font-size:13px}.status,.stage button:not(.start){font-size:12px}.room canvas{max-width:195px}}
